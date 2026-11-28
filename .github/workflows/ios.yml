@@ -15,7 +15,12 @@ on:
   push:
     branches: [main]
     paths: ["PhysicsChain-iOS.zip.part*", ".github/workflows/ios.yml"]
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      sideload:
+        description: "Build an unsigned .ipa for Sideloadly instead of uploading to TestFlight"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -77,6 +82,7 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
+          if [ "${{ inputs.sideload }}" = "true" ]; then echo "SIGN=0" >> "$GITHUB_ENV"; echo "Sideload build: unsigned .ipa, no TestFlight upload"; exit 0; fi
           if [ -z "$ASC_KEY_P8" ]; then echo "SIGN=0" >> "$GITHUB_ENV"; echo "No ASC_KEY_P8 secret: unsigned check build only"; exit 0; fi
           mkdir -p ~/private_keys
           printf '%s\n' "$ASC_KEY_P8" > ~/private_keys/AuthKey_$ASC_KEY_ID.p8
@@ -174,6 +180,23 @@ jobs:
           xcodebuild build -workspace PhysicsChain.xcworkspace -scheme PhysicsChain -configuration Release -sdk iphoneos \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
             2>&1 | tee xcodebuild.log | tail -60
+
+      # Owner, Nov 28 2026: an .ipa to put on his iPhone with Sideloadly (which signs it with his own Apple ID).
+      - name: Package the .ipa for Sideloadly
+        if: env.SIGN != '1' && inputs.sideload
+        working-directory: PhysicsChain-iOS
+        run: |
+          app=$(ls -d build/Build/Products/Release-iphoneos/*.app | head -1)
+          mkdir -p ipa/Payload && cp -R "$app" ipa/Payload/
+          (cd ipa && zip -qry ../PhysicsChain-sideload.ipa Payload)
+          ls -la PhysicsChain-sideload.ipa
+
+      - uses: actions/upload-artifact@v4
+        if: env.SIGN != '1' && inputs.sideload
+        with:
+          name: PhysicsChain-sideload-ipa
+          path: PhysicsChain-iOS/PhysicsChain-sideload.ipa
+          retention-days: 7
 
       - name: Show the build errors
         if: failure()
