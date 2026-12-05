@@ -142,9 +142,10 @@ jobs:
           open(p, "w").write(s)
           print(s.count("CODE_SIGN_STYLE = Manual;"), "configurations set to manual signing")
           PY
+          # 1.0.1: dead code stripping drops unused code from the app (Godot's and the pods' static libraries)
           xcodebuild archive -workspace PhysicsChain.xcworkspace -scheme PhysicsChain -configuration Release \
             -sdk iphoneos -destination "generic/platform=iOS" -archivePath build/PhysicsChain.xcarchive \
-            OTHER_CODE_SIGN_FLAGS="--keychain $KC" \
+            OTHER_CODE_SIGN_FLAGS="--keychain $KC" DEAD_CODE_STRIPPING=YES \
             2>&1 | tee xcodebuild.log | tail -60
 
       - name: Upload to TestFlight
