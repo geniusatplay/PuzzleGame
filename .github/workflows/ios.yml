@@ -33,16 +33,18 @@ env:
 
 jobs:
   build:
-    runs-on: macos-15
+    # Dec 5 2026 (owner: "the newest ios xcode version"): GitHub's Xcode 27 image (macOS 27) and its newest released
+    # Xcode 27 (27.2, iOS 27.2 SDK; betas skipped). Apple requires the iOS 27 SDK for uploads from April 2027, and apps
+    # built with it must use the UIScene life cycle, which Godot 4.7's iOS export already does (scene manifest in the
+    # Info.plist, scene delegate in the engine). Until then macos-15 with the newest Xcode 26.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
 
-      # Godot 4.7's iOS library is built against the iOS 26 SDK: use the newest Xcode 26 installed.
-      - name: Pick Xcode 26
+      - name: Pick the newest Xcode 27
         run: |
-          XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
-          if [ -z "$XC" ]; then XC=$(ls -d /Applications/Xcode_26*.app 2>/dev/null | sort -V | tail -1); fi
-          if [ -z "$XC" ]; then echo "No Xcode 26 on this runner"; exit 1; fi
+          XC=$(ls -d /Applications/Xcode_27*.app 2>/dev/null | grep -vi beta | sort -V | tail -1)
+          if [ -z "$XC" ]; then echo "No released Xcode 27 on this runner"; ls -d /Applications/Xcode*.app; exit 1; fi
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
 
